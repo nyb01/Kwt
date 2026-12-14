@@ -1,6 +1,7 @@
 import { adapters } from "./adapters";
 import { sleep } from "./adapters/common";
 import { isSameObservation } from "./dedupe";
+import { getSourceHealthUpdate } from "./health";
 import type { FetchText, NormalizedListing } from "./types";
 
 const UA = "PriceRadarKuwait/0.1 (+price comparison research; respects robots.txt)";
@@ -124,13 +125,18 @@ export async function runCollection(storeId: string, trigger: "manual" | "cron")
   const { data: h } = await db.from("source_health").select("consecutive_failures, last_success_at").eq("store_id", storeId).maybeSingle();
   await db.from("source_health").upsert({
     store_id: storeId,
-    state: status === "failed" ? "error" : status === "partial" ? "degraded" : "healthy",
-    last_attempt_at: now,
-    last_success_at: status === "failed" ? (h?.last_success_at ?? null) : now,
-    last_error: errors[0] ?? null,
-    consecutive_failures: status === "failed" ? (h?.consecutive_failures ?? 0) + 1 : 0,
-    updated_at: now,
+    ...getSourceHealthUpdate(
+      status,
+      {
+        consecutiveFailures: h?.consecutive_failures ?? 0,
+        lastSuccessAt: h?.last_success_at ?? null,
+        lastError: null,
+      },
+      now,
+      errors[0] ?? null,
+    ),
   });
-  if (status !== "failed") await db.from("stores").update({ adapter_status: "connected" }).eq("id", storeId);
+  // A partial run is useful data, but it is not a fully successful connection check.
+  if (status === "success") await db.from("stores").update({ adapter_status: "connected" }).eq("id", storeId);
   return { skipped: false as const, status, ...stats, errors: errors.slice(0, 5) };
 }
