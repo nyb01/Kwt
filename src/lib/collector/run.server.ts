@@ -2,6 +2,7 @@ import { adapters } from "./adapters";
 import { sleep } from "./adapters/common";
 import { isSameObservation } from "./dedupe";
 import { getSourceHealthUpdate } from "./health";
+import { normalizeGtin } from "./matching";
 import type { FetchText, NormalizedListing } from "./types";
 
 const UA = "PriceRadarKuwait/0.1 (+price comparison research; respects robots.txt)";
@@ -20,13 +21,14 @@ type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseA
 
 async function upsertListing(db: Admin, l: NormalizedListing, runId: string) {
   let canonicalId: string | null = null;
-  if (l.gtin) {
-    const { data: c } = await db.from("canonical_products").select("id").eq("gtin", l.gtin).maybeSingle();
+  const canonicalGtin = normalizeGtin(l.gtin);
+  if (canonicalGtin) {
+    const { data: c } = await db.from("canonical_products").select("id").eq("gtin", canonicalGtin).maybeSingle();
     if (c) canonicalId = c.id;
     else {
       const { data: ins, error } = await db
         .from("canonical_products")
-        .insert({ gtin: l.gtin, name: l.name, brand: l.brand, size_text: l.sizeText })
+        .insert({ gtin: canonicalGtin, name: l.name, brand: l.brand, size_text: l.sizeText })
         .select("id")
         .single();
       if (error) throw new Error(`canonical_insert:${error.message}`);
