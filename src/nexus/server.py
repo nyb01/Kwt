@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .store import SQLiteStore
+from .factions import discover_factions
 
 class Handler(BaseHTTPRequestHandler):
     def send_body(self, code: int, body: bytes, kind: str) -> None:
@@ -41,7 +42,13 @@ class Handler(BaseHTTPRequestHandler):
                         "relationships": len(a.relationships)
                     } for a in sorted(world.agents.values(), key=lambda x: x.id)],
                     "events": [{"tick": e.tick, "kind": e.kind, "description": e.description,
-                                "value": e.value} for e in world.events[-30:]]
+                                "value": e.value} for e in world.events[-30:]],
+                    "factions": [{
+                        "id": faction.id, "name": faction.name,
+                        "members": len(faction.member_ids), "cohesion": faction.cohesion,
+                        "average_reputation": faction.average_reputation,
+                        "shared_goal": faction.shared_goal
+                    } for faction in discover_factions(world)]
                 })
 
     def do_POST(self) -> None:
