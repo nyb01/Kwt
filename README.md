@@ -1,35 +1,60 @@
-# Kuwait Price Radar
+# NEXUS — The Living Society
 
-An evidence-first price intelligence engine for Kuwait. It collects publicly accessible product listings from supported retailers, records price observations, and compares products only when a valid GTIN is available.
+A deterministic, persistent society simulation designed for ordinary hardware, including Android through Termux.
 
-## Current scope
+NEXUS models agents with individual traits, needs, goals, relationships, resources, memories, and a shared evolving world. v0.1 uses transparent rules and seeded randomness. It does not claim consciousness or human-like understanding.
 
-- City Hypermarket and Grand Hyper Kuwait adapters.
-- Price values stored as integer fils (1 KWD = 1,000 fils).
-- Source URLs and collection timestamps retained with observations.
-- Historical price evidence required before a discount is labelled verified.
-- Public read access; privileged database writes stay server-side.
+## v0.1
 
-## Development
+- 100 agents by default, with reproducible runs.
+- Individual traits, energy, wealth, wellbeing, goals, and personal memories.
+- Social relationships that change through interactions.
+- Work, sharing, consumption, and resource changes.
+- SQLite persistence and an append-only event history.
+- CLI, tests, and GitHub Actions CI.
+- No third-party runtime dependencies.
 
-Requires Bun (lockfile: bun.lock) and environment variables documented in `.env.example`.
+## Requirements
+Python 3.11+
 
-```sh
-bun install
-bun run dev
-bun run test
-bun run lint
-bun run build
+## Quick start
+```bash
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[dev]"
+nexus run --ticks 100 --agents 100 --db data/nexus.db --seed 42
+nexus status --db data/nexus.db
+nexus events --db data/nexus.db --limit 20
 ```
 
-## Environment
+## Android / Termux
+```bash
+pkg update
+pkg install python git
+git clone https://github.com/nyb01/Kwt.git
+cd Kwt
+python -m pip install -e .
+python -m nexus.cli run --ticks 100 --agents 100 --db nexus.db --seed 42
+```
 
-Copy `.env.example` to `.env` and supply credentials through your local environment. Never commit `.env`, Supabase service-role keys, cron secrets, or other credentials.
+Start with 100 agents × 100 ticks, then increase gradually while observing device temperature and memory.
 
-## Data collection
+## Commands
+- nexus run: create or advance a world.
+- nexus status: show population, tick, and aggregate resources.
+- nexus events: inspect recent events.
 
-See [docs/ADAPTERS.md](docs/ADAPTERS.md) for supported sources, discovery limits, and responsible collection rules. Collection is intentionally rate-limited and does not bypass login, CAPTCHAs, or access controls.
+## Architecture
+- src/nexus/models.py — agent and event models.
+- src/nexus/world.py — deterministic simulation rules.
+- src/nexus/store.py — SQLite persistence.
+- src/nexus/cli.py — command-line interface.
+- tests/ — reproducibility and persistence checks.
 
-## Project status
+## Roadmap
+1. v0.1 — deterministic society, persistence, CLI, tests.
+2. v0.2 — institutions, occupations, trade, conflict mediation, richer memory retrieval.
+3. v0.3 — optional local LLM adapter, called selectively rather than one model per agent.
+4. v0.4 — live dashboard and scenario controls.
 
-This repository is an active development snapshot, not a production-ready price comparison service. Source coverage, matching quality, scheduled collection, and deployment must be independently verified before public launch.
+NEXUS is a simulation, not a sentient society. Future LLM integration will be optional and resource-bounded.

@@ -1,0 +1,86 @@
+"""SQLite persistence for simulation state."""
+from __future__ import annotations
+import json
+import sqlite3
+from pathlib import Path
+from .models import Agent, WorldEvent
+from .world import World
+
+class SQLiteStore:
+    def __init__(self, path: str | Path) -> None:
+        self.path = str(path)
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(self.path)
+        self.connection.row_factory = sqlite3.Row
+        self._initialize()
+
+    def _initialize(self) -> None:
+        with self.connection:
+            self.connection.executescript("""
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS world (
+                    id INTEGER PRIMARY KEY CHECK(id=1), seed INTEGER NOT NULL, tick INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS agents (
+                    id INTEGER PRIMARY KEY, name TEXT NOT NULL, occupation TEXT NOT NULL,
+                    sociability REAL NOT NULL, ambition REAL NOT NULL, generosity REAL NOT NULL,
+                    energy REAL NOT NULL, wealth REAL NOT NULL, wellbeing REAL NOT NULL,
+                    goal TEXT NOT NULL, memories TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS relationships (
+                    source_id INTEGER NOT NULL, target_id INTEGER NOT NULL, affinity REAL NOT NULL,
+                    PRIMARY KEY(source_id, target_id)
+                );
+                CREATE TABLE IF NOT EXISTS events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, tick INTEGER NOT NULL, kind TEXT NOT NULL,
+                    actor_id INTEGER, target_id INTEGER, description TEXT NOT NULL, value REAL NOT NULL
+                );
+            """)
+
+    def save(self, world: World) -> None:
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO world VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET seed=excluded.seed,tick=excluded.tick",
+                (world.seed, world.tick_count))
+            self.connection.execute("DELETE FROM agents")
+            self.connection.execute("DELETE FROM relationships")
+            self.connection.executemany("INSERT INTO agents VALUES(?,?,?,?,?,?,?,?,?,?,?)", [
+                (a.id,a.name,a.occupation,a.sociability,a.ambition,a.generosity,a.energy,
+                 a.wealth,a.wellbeing,a.goal,json.dumps(a.memories))
+                for a in world.agents.values()])
+            relations = [(a.id, target, affinity) for a in world.agents.values()
+                         for target, affinity in a.relationships.items()]
+            self.connection.executemany("INSERT INTO relationships VALUES(?,?,?)", relations)
+            self.connection.execute("DELETE FROM events")
+            self.connection.executemany(
+                "INSERT INTO events(tick,kind,actor_id,target_id,description,value) VALUES(?,?,?,?,?,?)",
+                [(e.tick,e.kind,e.actor_id,e.target_id,e.description,e.value) for e in world.events])
+
+    def load(self) -> World | None:
+        row = self.connection.execute("SELECT seed,tick FROM world WHERE id=1").fetchone()
+        if row is None:
+            return None
+        agents = []
+        for r in self.connection.execute("SELECT * FROM agents ORDER BY id"):
+            agents.append(Agent(
+                id=r["id"], name=r["name"], occupation=r["occupation"],
+                sociability=r["sociability"], ambition=r["ambition"], generosity=r["generosity"],
+                energy=r["energy"], wealth=r["wealth"], wellbeing=r["wellbeing"], goal=r["goal"],
+                memories=json.loads(r["memories"])))
+        world = World(agents, seed=row["seed"])
+        world.tick_count = row["tick"]
+        for r in self.connection.execute("SELECT * FROM relationships"):
+            world.agents[r["source_id"]].relationships[r["target_id"]] = r["affinity"]
+        world.events = [WorldEvent(r["tick"],r["kind"],r["actor_id"],r["target_id"],r["description"],r["value"])
+                        for r in self.connection.execute("SELECT tick,kind,actor_id,target_id,description,value FROM events ORDER BY id")]
+        return world
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def __enter__(self) -> "SQLiteStore":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
