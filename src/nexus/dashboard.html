@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS — Living Society</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c30;--line:#27334c;--muted:#91a0bb;--ink:#edf2ff;--accent:#80e0c0;--gold:#f4c879}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1a3150 0,transparent 42%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:28px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(28px,5vw,42px);margin:0;letter-spacing:-1.5px}.sub{color:var(--muted);margin:4px 0 24px}
+.pill{border:1px solid #326c61;color:var(--accent);padding:6px 12px;border-radius:99px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.panel,.stat{background:#121a2cdd;border:1px solid var(--line);border-radius:16px}
+.stat{padding:16px}.stat small{display:block;color:var(--muted)}.stat strong{font-size:25px;display:block;margin-top:6px}
+.panel{padding:18px;margin-top:14px}.section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h2{font-size:17px;margin:0 0 12px}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select{background:#1c2941;color:var(--ink);border:1px solid #3b4a66;border-radius:10px;padding:9px 13px;font:inherit}
+button{cursor:pointer}button.primary{background:#1d6b59;border-color:#348c76}button:disabled{opacity:.5;cursor:wait}
+input{accent-color:var(--accent)}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px;font-weight:600}
+.events{display:grid;gap:8px;max-height:360px;overflow:auto}.event{padding:10px 12px;border:1px solid var(--line);border-radius:10px;color:#dbe5f8}.event small{color:var(--muted);display:block}
+.bar{height:6px;background:#28364f;border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--accent)}
+footer{color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .stat:last-child{grid-column:span 2}}
+</style></head>
+<body><main>
+<div class="top"><div><h1>NEXUS <span style="color:var(--accent)">/</span> Living Society</h1><p class="sub">A small world, continuously becoming something new.</p></div><span class="pill">LOCAL SIMULATION · v0.2</span></div>
+<section class="grid" id="stats"><div class="stat"><small>Population</small><strong>—</strong></div><div class="stat"><small>World tick</small><strong>—</strong></div><div class="stat"><small>Total wealth</small><strong>—</strong></div><div class="stat"><small>Avg wellbeing</small><strong>—</strong></div><div class="stat"><small>Relationships</small><strong>—</strong></div></section>
+<section class="panel"><div class="section"><div><h2>Advance the world</h2><small style="color:var(--muted)">Each tick gives every agent one opportunity to act.</small></div><div class="controls"><select id="ticks"><option>1</option><option>5</option><option selected>10</option><option>25</option><option>100</option></select><button class="primary" id="advance">Run ticks</button><button id="refresh">Refresh</button></div></div><p id="notice" aria-live="polite" style="color:var(--muted);margin-bottom:0">Connecting to your local simulation…</p></section>
+<section class="panel"><h2>Citizens</h2><div class="tablewrap"><table><thead><tr><th>Citizen</th><th>Occupation</th><th>Goal</th><th>Wealth</th><th>Energy</th><th>Wellbeing</th><th>Connections</th></tr></thead><tbody id="agents"></tbody></table></div></section>
+<section class="panel"><h2>Recent world events</h2><div class="events" id="events"></div></section>
+<footer>Runs on your device. The dashboard listens on localhost only; it is not exposed to your Wi-Fi network or the internet.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+async function refresh(){
+ try{
+  const r=await fetch('/api/state',{cache:'no-store'}),d=await r.json();
+  if(!r.ok)throw Error(d.error||'Could not load simulation');
+  const s=d.summary,values=[s.population,s.tick,fmt(s.total_wealth),fmt(s.average_wellbeing),s.relationships];
+  $('stats').innerHTML=values.map((v,i)=>'<div class="stat"><small>'+['Population','World tick','Total wealth','Avg wellbeing','Relationships'][i]+'</small><strong>'+v+'</strong></div>').join('');
+  $('agents').innerHTML=d.agents.map(a=>'<tr><td><b>'+esc(a.name)+'</b></td><td>'+esc(a.occupation)+'</td><td>'+esc(a.goal)+'</td><td>'+fmt(a.wealth)+'</td><td>'+fmt(a.energy)+'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,a.energy))+'%"></i></div></td><td>'+fmt(a.wellbeing)+'</td><td>'+a.relationships+'</td></tr>').join('');
+  $('events').innerHTML=d.events.slice().reverse().map(e=>'<div class="event">'+esc(e.description)+'<small>Tick '+e.tick+' · '+esc(e.kind)+' · '+fmt(e.value)+'</small></div>').join('')||'<div class="event">No events yet.</div>';
+  $('notice').textContent='World loaded · '+s.events+' recorded events · auto-refresh every 5 seconds.';
+ }catch(e){$('notice').textContent=e.message}
+}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('advance').onclick=async()=>{const b=$('advance');b.disabled=true;try{const r=await fetch('/api/tick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticks:Number($('ticks').value)})});const d=await r.json();if(!r.ok)throw Error(d.error);$('notice').textContent='Advanced '+d.advanced+' ticks · '+d.new_events+' new events.';await refresh()}catch(e){$('notice').textContent=e.message}finally{b.disabled=false}};
+$('refresh').onclick=refresh;refresh();setInterval(refresh,5000);
+</script></body></html>
