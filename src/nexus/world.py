@@ -51,6 +51,8 @@ class World:
                 recovery = min(18.0, 100.0 - a.energy)
                 a.energy += recovery
                 a.wellbeing = min(100.0, a.wellbeing + 1.5)
+                note = f"Tick {self.tick_count}: rested and recovered."
+                a.remember(note)
                 self._emit(emitted, "rest", aid, None, f"{a.name} rested.", recovery)
                 continue
             roll = self.rng.random()
@@ -58,6 +60,7 @@ class World:
                 earned = round(1 + a.ambition * self.rng.uniform(1, 4), 2)
                 a.wealth += earned
                 a.energy = max(0, a.energy - self.rng.uniform(5, 11))
+                a.remember(f"Tick {self.tick_count}: earned {earned:.2f} from work.")
                 self._emit(emitted, "work", aid, None, f"{a.name} worked as a {a.occupation}.", earned)
             elif roll < .84:
                 target_id = self.rng.choice([x for x in order if x != aid])
@@ -69,8 +72,12 @@ class World:
                     gift = round(min(a.wealth, self.rng.uniform(.5, 2)), 2)
                     a.wealth -= gift
                     target.wealth += gift
+                    a.remember(f"Tick {self.tick_count}: shared {gift:.2f} with {target.name}.")
+                    target.remember(f"Tick {self.tick_count}: received {gift:.2f} from {a.name}.")
                     self._emit(emitted, "gift", aid, target_id, f"{a.name} shared resources with {target.name}.", gift)
                 else:
+                    a.remember(f"Tick {self.tick_count}: interacted with {target.name}.")
+                    target.remember(f"Tick {self.tick_count}: interacted with {a.name}.")
                     self._emit(emitted, "social", aid, target_id, f"{a.name} interacted with {target.name}.", change)
                 a.energy = max(0, a.energy - 2.5)
                 a.wellbeing = min(100, a.wellbeing + .7)
@@ -79,6 +86,7 @@ class World:
                 a.wealth -= cost
                 a.wellbeing = min(100, a.wellbeing + 1.2)
                 a.energy = max(0, a.energy - 1)
+                a.remember(f"Tick {self.tick_count}: spent {cost:.2f} meeting a need.")
                 self._emit(emitted, "consumption", aid, None, f"{a.name} met a personal need.", cost)
             a.energy = max(0, min(100, a.energy))
             a.wellbeing = max(0, min(100, a.wellbeing))

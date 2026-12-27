@@ -1,10 +1,15 @@
-"""SQLite persistence for simulation state."""
+"""SQLite persistence for simulation state, including exact RNG continuation."""
 from __future__ import annotations
 import json
+import random
 import sqlite3
 from pathlib import Path
 from .models import Agent, WorldEvent
 from .world import World
+
+def _tuplify(value):
+    """Convert JSON-decoded lists back to the nested tuples random.setstate expects."""
+    return tuple(_tuplify(item) for item in value) if isinstance(value, list) else value
 
 class SQLiteStore:
     def __init__(self, path: str | Path) -> None:
@@ -20,7 +25,8 @@ class SQLiteStore:
             self.connection.executescript("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS world (
-                    id INTEGER PRIMARY KEY CHECK(id=1), seed INTEGER NOT NULL, tick INTEGER NOT NULL
+                    id INTEGER PRIMARY KEY CHECK(id=1), seed INTEGER NOT NULL,
+                    tick INTEGER NOT NULL, rng_state TEXT
                 );
                 CREATE TABLE IF NOT EXISTS agents (
                     id INTEGER PRIMARY KEY, name TEXT NOT NULL, occupation TEXT NOT NULL,
@@ -37,12 +43,17 @@ class SQLiteStore:
                     actor_id INTEGER, target_id INTEGER, description TEXT NOT NULL, value REAL NOT NULL
                 );
             """)
+            columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(world)")}
+            if "rng_state" not in columns:
+                self.connection.execute("ALTER TABLE world ADD COLUMN rng_state TEXT")
 
     def save(self, world: World) -> None:
+        rng_state = json.dumps(world.rng.getstate())
         with self.connection:
             self.connection.execute(
-                "INSERT INTO world VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET seed=excluded.seed,tick=excluded.tick",
-                (world.seed, world.tick_count))
+                """INSERT INTO world(id,seed,tick,rng_state) VALUES(1,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET seed=excluded.seed,tick=excluded.tick,rng_state=excluded.rng_state""",
+                (world.seed, world.tick_count, rng_state))
             self.connection.execute("DELETE FROM agents")
             self.connection.execute("DELETE FROM relationships")
             self.connection.executemany("INSERT INTO agents VALUES(?,?,?,?,?,?,?,?,?,?,?)", [
@@ -58,7 +69,7 @@ class SQLiteStore:
                 [(e.tick,e.kind,e.actor_id,e.target_id,e.description,e.value) for e in world.events])
 
     def load(self) -> World | None:
-        row = self.connection.execute("SELECT seed,tick FROM world WHERE id=1").fetchone()
+        row = self.connection.execute("SELECT seed,tick,rng_state FROM world WHERE id=1").fetchone()
         if row is None:
             return None
         agents = []
@@ -70,6 +81,8 @@ class SQLiteStore:
                 memories=json.loads(r["memories"])))
         world = World(agents, seed=row["seed"])
         world.tick_count = row["tick"]
+        if row["rng_state"]:
+            world.rng.setstate(_tuplify(json.loads(row["rng_state"])))
         for r in self.connection.execute("SELECT * FROM relationships"):
             world.agents[r["source_id"]].relationships[r["target_id"]] = r["affinity"]
         world.events = [WorldEvent(r["tick"],r["kind"],r["actor_id"],r["target_id"],r["description"],r["value"])
