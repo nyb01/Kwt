@@ -6,6 +6,7 @@ NEXUS is a deterministic, persistent multi-agent society simulation designed for
 
 - 100 citizens by default and reproducible seeded worlds.
 - Work, needs, rest, social interactions, gifts, merchant trade, and disputes.
+- Emergent social factions inferred from durable positive relationship networks.
 - Symmetric relationship affinity, reputation, wellbeing, energy, wealth, and bounded memory.
 - SQLite persistence, backward-compatible schema migration, and exact random-state restoration.
 - Local dashboard with citizen metrics, event history, and manual tick advancement.
@@ -32,12 +33,13 @@ Open http://127.0.0.1:8765 on the same device. Stop the server with Ctrl+C.
 - `nexus run --ticks N --agents N --db PATH --seed N`
 - `nexus status --db PATH`
 - `nexus events --db PATH --limit N`
+- `nexus factions --db PATH`
 - `nexus serve --db PATH --host 127.0.0.1 --port 8765`
 
 ## API
 
 - `GET /` — dashboard.
-- `GET /api/state` — world summary, citizens, and recent events.
+- `GET /api/state` — world summary, citizens, recent events, and inferred factions.
 - `POST /api/tick` — advance 1–1000 ticks with JSON body `{"ticks":10}`.
 
 The server refuses non-loopback bind addresses. Concurrent tick requests are serialized so two browser clients cannot overwrite each other's updates.
@@ -46,6 +48,7 @@ The server refuses non-loopback bind addresses. Concurrent tick requests are ser
 
 - `src/nexus/models.py` — citizen and event models.
 - `src/nexus/world.py` — deterministic social and economic simulation rules.
+- `src/nexus/factions.py` — read-only emergent community detection.
 - `src/nexus/store.py` — SQLite persistence and schema migration.
 - `src/nexus/server.py` — localhost-only HTTP API.
 - `src/nexus/dashboard.html` — browser interface.
