@@ -44,7 +44,7 @@ Open http://127.0.0.1:8765 on the same device. Stop the server with Ctrl+C.
 
 The server refuses non-loopback bind addresses. Concurrent tick requests are serialized so two browser clients cannot overwrite each other's updates.
 
-## Architecture
+## Project maturity\n\nNEXUS is an early-stage research/simulation project. Faction discovery is an analysis of the current relationship graph, not a political institution or an autonomous governing system. Market supply, production chains, and language-model cognition are planned work, not implemented features.\n\n## Architecture
 
 - `src/nexus/models.py` — citizen and event models.
 - `src/nexus/world.py` — deterministic social and economic simulation rules.
