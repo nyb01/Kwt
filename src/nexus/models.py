@@ -1,8 +1,6 @@
 """Core data models for the NEXUS society."""
 from __future__ import annotations
-
 from dataclasses import dataclass, field
-
 
 @dataclass
 class Agent:
@@ -19,15 +17,14 @@ class Agent:
     reputation: float = 0.0
     relationships: dict[int, float] = field(default_factory=dict)
     memories: list[str] = field(default_factory=list)
+    inventory: dict[str, float] = field(default_factory=dict)
 
     def remember(self, note: str, limit: int = 12) -> None:
-        """Keep a bounded, recent episodic memory for this citizen."""
         if limit <= 0:
             return
         self.memories.append(note)
         if len(self.memories) > limit:
             del self.memories[:-limit]
-
 
 @dataclass(frozen=True)
 class WorldEvent:
