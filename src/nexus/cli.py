@@ -17,6 +17,8 @@ def main() -> None:
     events = sub.add_parser("events")
     events.add_argument("--db", default="data/nexus.db")
     events.add_argument("--limit", type=int, default=20)
+    factions = sub.add_parser("factions")
+    factions.add_argument("--db", default="data/nexus.db")
     dashboard = sub.add_parser("serve")
     dashboard.add_argument("--db", default="data/nexus.db")
     dashboard.add_argument("--host", default="127.0.0.1")
@@ -43,6 +45,15 @@ def main() -> None:
             if world is None:
                 raise SystemExit("No saved world. Run nexus run first.")
             print(world.summary())
+        elif args.command == "factions":
+            from .factions import discover_factions
+            if world is None:
+                raise SystemExit("No saved world. Run nexus run first.")
+            groups = discover_factions(world)
+            if not groups:
+                print("No factions have emerged yet.")
+            for faction in groups:
+                print(f"{faction.name} (ID {faction.id}) — {len(faction.member_ids)} members; cohesion {faction.cohesion:.1f}; shared goal: {faction.shared_goal}")
         elif args.command == "events":
             if world is None:
                 raise SystemExit("No saved world. Run nexus run first.")
