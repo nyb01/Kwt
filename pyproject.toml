@@ -9,7 +9,16 @@ description = "A deterministic, persistent multi-agent society simulation"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = []\nclassifiers = [\n  "Development Status :: 3 - Alpha",\n  "License :: OSI Approved :: MIT License",\n  "Operating System :: OS Independent",\n  "Programming Language :: Python :: 3",\n  "Programming Language :: Python :: 3.11",\n  "Programming Language :: Python :: 3.12",\n  "Programming Language :: Python :: 3.13",\n]
+dependencies = []
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
