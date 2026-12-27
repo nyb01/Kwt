@@ -29,7 +29,7 @@ def test_reproducible_run():
     assert first.agents == second.agents
 
 
-def test_run_emits_expected_event_types_over_long_run():
+def test_long_run_produces_work_social_trade_consumption_and_rest():
     world = World.seeded(100, 5)
     world.run(60)
     kinds = {event.kind for event in world.events}
@@ -46,15 +46,24 @@ def test_relationships_are_symmetric_and_bounded():
             assert world.agents[target_id].relationships[agent.id] == affinity
 
 
-def test_trade_and_gifts_conserve_total_wealth():
-    world = World.seeded(80, 19)
-    initial = sum(agent.wealth for agent in world.agents.values())
-    world.run(25)
-    # Work creates currency; transfers themselves are checked event-by-event.
-    for event in world.events:
-        if event.kind in {"trade", "gift"}:
-            assert event.value > 0
-            assert event.target_id is not None
+def test_hostile_relationships_can_generate_disputes():
+    world = World.seeded(20, 91)
+    world.agents[0].relationships[1] = -100
+    world.agents[1].relationships[0] = -100
+    world.run(20)
+    assert any(event.kind == "conflict" for event in world.events)
+
+
+def test_trade_conserves_currency():
+    world = World.seeded(2, 19)
+    buyer, seller = world.agents[0], world.agents[1]
+    seller.occupation = "merchant"
+    initial_total = sum(agent.wealth for agent in world.agents.values())
+    emitted = []
+    world._trade(buyer, [0, 1], emitted)
+    assert sum(agent.wealth for agent in world.agents.values()) == initial_total
+    assert emitted[0].kind == "trade"
+    assert emitted[0].value > 0
 
 
 def test_agent_state_stays_in_valid_ranges():
@@ -110,7 +119,6 @@ def test_old_database_migrates_without_losing_saved_world():
     """)
     store = SQLiteStore(":memory:")
     store.connection.close()
-    # Exercise the migration against the legacy schema through a shared connection.
     store.connection = connection
     store.connection.row_factory = sqlite3.Row
     store._initialize()
