@@ -5,28 +5,52 @@ from .store import SQLiteStore
 from .world import World
 
 def main() -> None:
-    p=argparse.ArgumentParser(prog="nexus",description="NEXUS Living Society")
-    sub=p.add_subparsers(dest="command",required=True)
-    run=sub.add_parser("run"); run.add_argument("--ticks",type=int,default=10); run.add_argument("--agents",type=int,default=100); run.add_argument("--seed",type=int,default=42); run.add_argument("--db",default="data/nexus.db")
-    status=sub.add_parser("status"); status.add_argument("--db",default="data/nexus.db")
-    events=sub.add_parser("events"); events.add_argument("--db",default="data/nexus.db"); events.add_argument("--limit",type=int,default=20)
-    serve=sub.add_parser("serve"); serve.add_argument("--db",default="data/nexus.db"); serve.add_argument("--host",default="127.0.0.1"); serve.add_argument("--port",type=int,default=8765)
-    a=p.parse_args()
-    if a.command=="serve":
-        from .server import serve as start
-        start(a.db,a.host,a.port); return
-    with SQLiteStore(a.db) as db:
-        w=db.load()
-        if a.command=="run":
-            if a.ticks<0 or a.agents<2: raise SystemExit("--ticks >= 0 and --agents >= 2 required")
-            if w is None: w=World.seeded(a.agents,a.seed)
-            elif len(w.agents)!=a.agents: raise SystemExit(f"Database has {len(w.agents)} agents; choose matching --agents or another --db.")
-            new=w.run(a.ticks); db.save(w); print(f"Advanced {a.ticks} ticks; recorded {len(new)} events."); print(w.summary())
-        elif a.command=="status":
-            if w is None: raise SystemExit("No saved world. Run nexus run first.")
-            print(w.summary())
-        elif a.command=="events":
-            if w is None: raise SystemExit("No saved world. Run nexus run first.")
-            for e in w.events[-max(0,a.limit):]: print(f"[{e.tick:04d}] {e.kind}: {e.description} ({e.value:.2f})")
+    parser = argparse.ArgumentParser(prog="nexus", description="NEXUS Living Society")
+    sub = parser.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run")
+    run.add_argument("--ticks", type=int, default=10)
+    run.add_argument("--agents", type=int, default=100)
+    run.add_argument("--seed", type=int, default=42)
+    run.add_argument("--db", default="data/nexus.db")
+    status = sub.add_parser("status")
+    status.add_argument("--db", default="data/nexus.db")
+    events = sub.add_parser("events")
+    events.add_argument("--db", default="data/nexus.db")
+    events.add_argument("--limit", type=int, default=20)
+    dashboard = sub.add_parser("serve")
+    dashboard.add_argument("--db", default="data/nexus.db")
+    dashboard.add_argument("--host", default="127.0.0.1")
+    dashboard.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if args.command == "serve":
+        from .server import serve
+        serve(args.db, args.host, args.port)
+        return
+    with SQLiteStore(args.db) as db:
+        world = db.load()
+        if args.command == "run":
+            if args.ticks < 0 or args.agents < 2:
+                raise SystemExit("--ticks >= 0 and --agents >= 2 required")
+            if world is None:
+                world = World.seeded(args.agents, args.seed)
+            elif len(world.agents) != args.agents:
+                raise SystemExit(f"Database has {len(world.agents)} agents; choose matching --agents or another --db.")
+            new_events = world.run(args.ticks)
+            db.save(world)
+            print(f"Advanced {args.ticks} ticks; recorded {len(new_events)} events.")
+            print(world.summary())
+        elif args.command == "status":
+            if world is None:
+                raise SystemExit("No saved world. Run nexus run first.")
+            print(world.summary())
+        elif args.command == "events":
+            if world is None:
+                raise SystemExit("No saved world. Run nexus run first.")
+            if args.limit < 0:
+                raise SystemExit("--limit must be >= 0")
+            selected = world.events[-args.limit:] if args.limit else []
+            for event in selected:
+                print(f"[{event.tick:04d}] {event.kind}: {event.description} ({event.value:.2f})")
 
-if __name__=="__main__": main()
+if __name__ == "__main__":
+    main()
