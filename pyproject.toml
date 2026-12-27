@@ -1,15 +1,15 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-living-society"
-version = "0.3.1"
+version = "0.3.2"
 description = "A deterministic, persistent multi-agent society simulation"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
-dependencies = []
+license = "MIT"
+dependencies = []\nclassifiers = [\n  "Development Status :: 3 - Alpha",\n  "License :: OSI Approved :: MIT License",\n  "Operating System :: OS Independent",\n  "Programming Language :: Python :: 3",\n  "Programming Language :: Python :: 3.11",\n  "Programming Language :: Python :: 3.12",\n  "Programming Language :: Python :: 3.13",\n]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
