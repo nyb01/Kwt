@@ -59,8 +59,7 @@ class World:
 
     def _set_relationship(self, left: Agent, right: Agent, change: float) -> float:
         """Apply a symmetric affinity change and return the resulting affinity."""
-        current = self._relationship(left, right)
-        updated = self._bounded(current + change, -100.0, 100.0)
+        updated = self._bounded(self._relationship(left, right) + change, -100.0, 100.0)
         left.relationships[right.id] = updated
         right.relationships[left.id] = updated
         return updated
@@ -75,25 +74,29 @@ class World:
         self._emit(emitted, "work", agent.id, None,
                    f"{agent.name} worked as a {agent.occupation}.", earned)
 
+    def _dispute(self, agent: Agent, target: Agent, emitted: list[WorldEvent]) -> None:
+        damage = self.rng.uniform(1.0, 3.5)
+        affinity = self._set_relationship(agent, target, -damage)
+        agent.reputation = self._bounded(agent.reputation - .18, -100, 100)
+        target.reputation = self._bounded(target.reputation - .08, -100, 100)
+        agent.wellbeing = max(0.0, agent.wellbeing - .8)
+        target.wellbeing = max(0.0, target.wellbeing - .5)
+        agent.remember(f"Tick {self.tick_count}: dispute with {target.name}; affinity {affinity:.1f}.")
+        target.remember(f"Tick {self.tick_count}: dispute with {agent.name}; affinity {affinity:.1f}.")
+        self._emit(emitted, "conflict", agent.id, target.id,
+                   f"{agent.name} and {target.name} had a dispute.", damage)
+
     def _interact(self, agent: Agent, order: list[int], emitted: list[WorldEvent]) -> None:
         candidates = [self.agents[aid] for aid in order if aid != agent.id]
-        # Familiar citizens are more likely to meet again, but strangers remain possible.
-        weights = [1.0 + min(4.0, abs(self._relationship(agent, other)) / 25.0)
+        weights = [1.0 + min(4.0, abs(agent.relationships.get(other.id, 0.0)) / 25.0)
                    for other in candidates]
         target = self.rng.choices(candidates, weights=weights, k=1)[0]
-        affinity = self._relationship(agent, target)
-        conflict_chance = .025 + max(0.0, -affinity) / 180.0
-        if affinity < -8 and self.rng.random() < conflict_chance:
-            damage = self.rng.uniform(1.0, 3.5)
-            result = self._set_relationship(agent, target, -damage)
-            agent.reputation = self._bounded(agent.reputation - .18, -100, 100)
-            target.reputation = self._bounded(target.reputation - .08, -100, 100)
-            agent.wellbeing = max(0.0, agent.wellbeing - .8)
-            target.wellbeing = max(0.0, target.wellbeing - .5)
-            agent.remember(f"Tick {self.tick_count}: conflict with {target.name}; affinity {result:.1f}.")
-            target.remember(f"Tick {self.tick_count}: conflict with {agent.name}; affinity {result:.1f}.")
-            self._emit(emitted, "conflict", agent.id, target.id,
-                       f"{agent.name} and {target.name} had a dispute.", damage)
+        affinity = agent.relationships.get(target.id, 0.0)
+
+        # Disagreements can create the first negative ties; hostility can then compound.
+        disagreement_chance = .025 + max(0.0, -affinity) / 180.0
+        if self.rng.random() < disagreement_chance:
+            self._dispute(agent, target, emitted)
         else:
             delta = .25 + (agent.sociability + target.sociability) * .55
             result = self._set_relationship(agent, target, delta)
@@ -119,15 +122,11 @@ class World:
     def _trade(self, agent: Agent, order: list[int], emitted: list[WorldEvent]) -> None:
         merchants = [self.agents[aid] for aid in order
                      if aid != agent.id and self.agents[aid].occupation == "merchant"]
-        if not merchants:
+        if not merchants or agent.wealth < .5:
             self._interact(agent, order, emitted)
             return
         seller = self.rng.choice(merchants)
-        if agent.wealth < .5 or seller.id == agent.id:
-            self._interact(agent, order, emitted)
-            return
         price = round(min(agent.wealth, self.rng.uniform(.5, 2.5)), 2)
-        # Trade is a transfer of currency; it does not create or destroy wealth.
         agent.wealth = round(agent.wealth - price, 2)
         seller.wealth = round(seller.wealth + price, 2)
         self._set_relationship(agent, seller, .15 + agent.sociability * .2)
@@ -154,7 +153,7 @@ class World:
         order = list(self.agents)
         self.rng.shuffle(order)
 
-        # Relationships slowly cool when citizens do not maintain them.
+        # Relationships cool slightly unless renewed through interaction.
         for agent in self.agents.values():
             for target_id, affinity in list(agent.relationships.items()):
                 if agent.id < target_id:
