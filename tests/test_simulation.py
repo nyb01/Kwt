@@ -26,4 +26,22 @@ def test_sqlite_round_trip():
         assert restored is not None
         assert restored.summary() == world.summary()
         assert restored.agents[0].relationships == world.agents[0].relationships
+        assert restored.agents[0].memories == world.agents[0].memories
         assert restored.events == world.events
+
+def test_resume_matches_uninterrupted_simulation():
+    uninterrupted = World.seeded(40, 2026)
+    uninterrupted.run(15)
+
+    split = World.seeded(40, 2026)
+    split.run(6)
+    with SQLiteStore(":memory:") as store:
+        store.save(split)
+        resumed = store.load()
+        assert resumed is not None
+        resumed.run(9)
+
+    assert resumed.summary() == uninterrupted.summary()
+    assert resumed.events == uninterrupted.events
+    for agent_id in uninterrupted.agents:
+        assert resumed.agents[agent_id].memories == uninterrupted.agents[agent_id].memories
